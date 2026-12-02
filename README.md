@@ -20,13 +20,14 @@ Terminal part inspired by the video "I Tried Everything. This is the Best Termin
 | Git | git (+ delta), global ignore | `git/gitconfig`, `git/ignore` |
 | | SSH (config only, never keys) | `ssh/config` |
 | Runtimes | mise (global Go, Node) | `mise-global/config.toml` |
-| AI | Claude Code | see below |
+| AI | Shared agent instructions (`AGENTS.md`), read by Claude Code and Codex | `agents/AGENTS.md` (see below) |
+| | Claude Code | see below |
 | | `review-fanout`: multi-agent code review in tuios or herdr panes | `bin/review-fanout` (linked to `~/.local/bin/`) |
 | | `agent-inbox`: one queue of what needs you (blocked agents, reviews, red CI); pluggable sources | `bin/agent-inbox`, `inbox/` (see `inbox/README.md`) |
 | | `skill-eval`: unit tests for skills, judged by a different model | `bin/skill-eval`, `claude/skills/*/evals/` |
 | | `issue-triage`: unattended agent that triages new GitHub issues into the inbox (opt-in) | `bin/issue-triage` |
 | | `agent-metrics`: weekly interrupts, rejections, hook blocks and tokens from your transcripts | `bin/agent-metrics` |
-| Repo checks | `dotfiles-check`: shellcheck, settings, frontmatter, hook tests, gitleaks; runs on pre-commit and install | `bin/dotfiles-check`, `.githooks/` |
+| Repo checks | `dotfiles-check`: shellcheck, settings (hooks exist, npx packages pinned), frontmatter, hook tests, gitleaks; runs on pre-commit and install | `bin/dotfiles-check`, `.githooks/` |
 | macOS | Opt-in preferences (not run by the installer) | `macos/defaults.sh` |
 | Packages | Homebrew formulae, casks and taps | `Brewfile` |
 
@@ -34,8 +35,8 @@ Terminal part inspired by the video "I Tried Everything. This is the Best Termin
 
 | File | Purpose |
 |---|---|
-| `CLAUDE.md` | Global instructions (English, concise; safety rules, environment, stack, working principles). Each rule is tagged with the hook that enforces it, if any |
-| `settings.json` | Model, statusline, enabled plugins, hooks (notifications, tuios, herdr, safety) |
+| `CLAUDE.md` | Symlink to `agents/AGENTS.md`, the global instructions shared with Codex (English, concise; safety rules, environment, stack, working principles). Each rule is tagged with the Claude Code hook that enforces it, if any. `install.sh` links it to `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` |
+| `settings.json` | Model, statusline (pinned npm version), enabled plugins, hooks (notifications, tuios, herdr, safety), `permissions.deny` so the Read tool never opens credentials (`~/.ssh` keys, `~/.aws`, `gh`, `.env`) |
 | `hooks/block-dangerous.sh` | Blocks destructive Bash commands (`rm -rf ~`, force-push, `DROP TABLE`, `curl \| sh`, ...) |
 | `hooks/gitleaks-commit.sh` | Runs `gitleaks` on staged changes before `git commit` |
 | `hooks/ban-patterns.sh` + `.rules` | Blocks edits that add lint suppressions, skipped/focused tests or comments that narrate history, and `git add -A`/`--no-verify`. Only new matches block |
@@ -82,7 +83,10 @@ spec -> plan -> isolate -> implement -> debug -> verify -> review -> ship
 Complements the local pieces: `/commit` for the commit step, the `code-reviewer` agent for read-only
 reviews and `test-runner` for failure-only test output. The skill list follows upstream and may change.
 
-The hooks are guardrails against accidents, not a security boundary. Not versioned on purpose:
+The hooks and `permissions.deny` are guardrails against accidents, not a security boundary: `deny` covers the
+Read tool, not `cat` from Bash. For unattended or untrusted work use the Claude Code sandbox, as `review-fanout`
+does. Marketplace plugins in `enabledPlugins` follow their upstream; review their changes before updating.
+Not versioned on purpose:
 `~/.claude.json`, `settings.local.json`, history, projects, caches and tool-installed skills.
 
 ### Multi-agent review (`bin/review-fanout`)
@@ -99,7 +103,8 @@ review-fanout --reviewers claude:opus,codex --code-path ~/dev/api --focus "the r
 - Supported reviewers: `claude[:model]`, `codex[:model]`. `sonnet-5.5` becomes `claude-sonnet-5-5`.
 - Each finding needs proof from a run: the command, its output and the output it should have given.
   The report lists findings without one under "Unproven". Reviewers keep repros in the output directory
-  and must leave the code as they found it: Claude may run any Bash command (`block-dangerous` still
+  and must leave the code as they found it: Claude runs Bash inside the Claude Code sandbox (writes only in
+  the code and the output directory, network only to domains you approve in its pane; `block-dangerous` still
   applies); Codex runs in the output directory with a `workspace-write` sandbox.
 - Codex starts with the output directory trusted. Claude asks to trust a directory it has not seen
   before; answer it once in the agents tab.
@@ -201,7 +206,7 @@ Rules only hold if something checks them. From strongest to weakest:
 | Types, compiler, lint, tests, CI | each project (the company owns its CI) | build is red |
 | Claude hooks | `claude/hooks/` here + `~/work-context/rules.d/` | the tool call or the stop is blocked |
 | Skills | `claude/skills/`, a project's `.claude/skills/verify` | the agent may forget |
-| CLAUDE.md | `claude/CLAUDE.md` | the agent may forget |
+| AGENTS.md | `agents/AGENTS.md` (Claude Code and Codex) | the agent may forget |
 
 Hooks are the hard layer you carry between companies: they use each repo's own formatter, linter and test
 commands, so they adapt to whatever CI the company has. Company-specific rules go in `~/work-context/rules.d/`:

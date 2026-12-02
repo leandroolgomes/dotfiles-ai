@@ -56,6 +56,7 @@ link git/gitconfig             "$HOME/.gitconfig"
 link git/ignore                "$HOME/.config/git/ignore"
 link claude/settings.json      "$HOME/.claude/settings.json"
 link claude/CLAUDE.md          "$HOME/.claude/CLAUDE.md"
+link agents/AGENTS.md          "$HOME/.codex/AGENTS.md"
 link claude/hooks              "$HOME/.claude/hooks"
 # Per-entry links: ~/.claude/{agents,skills} also hold agents/skills installed by other tools.
 for f in "$DOTFILES"/claude/agents/*.md; do link "claude/agents/${f##*/}" "$HOME/.claude/agents/${f##*/}"; done
