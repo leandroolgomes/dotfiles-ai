@@ -5,8 +5,8 @@
 # Usage: dotfiles-check [--quick]
 #   --quick   skip the slower checks (gitleaks)
 #
-# Checks: shellcheck on every bash script, claude/settings.json is valid and every hook it calls
-# exists in the repo, SKILL.md/agent frontmatter, every claude/**/tests/run.sh and bin/tests/*/run.sh, gitleaks.
+# Checks: shellcheck on every bash script, claude/settings.json is valid, every hook it calls exists in
+# the repo and every npx package it runs has an exact version, SKILL.md/agent frontmatter, every claude/**/tests/run.sh and bin/tests/*/run.sh, gitleaks.
 # A missing tool is a warning, not a failure, so a fresh machine can still install.
 set -uo pipefail
 
@@ -38,6 +38,12 @@ if jq empty "$settings" 2>/dev/null; then
     [[ "$rel" == "$path" ]] && continue   # not one of ours (tuios, printf, ...)
     [[ -x "$REPO/claude/$rel" ]] || bad "settings.json calls $path but claude/$rel is missing or not executable"
   done < <(jq -r '.hooks[]?[]?.hooks[]?.command // empty' "$settings")
+  # Commands in settings.json run on every session: a floating npm version is unreviewed code on each update.
+  while IFS= read -r cmd; do
+    pkg=$(grep -Eo '(npx|bunx|pnpm dlx)( +-[a-z-]+)* +[^ ]+' <<<"$cmd" | awk '{print $NF}')
+    [[ -n "$pkg" ]] || continue
+    [[ "$pkg" =~ @[0-9]+\.[0-9]+\.[0-9]+$ ]] || bad "settings.json runs '$pkg' without an exact version: pin it (pkg@x.y.z)"
+  done < <(jq -r '.. | .command? // empty' "$settings")
 else
   bad "claude/settings.json is not valid JSON"
 fi
@@ -50,6 +56,8 @@ for rel in settings.json CLAUDE.md hooks; do
   if [[ -e "$live" ]]; then warn "$live is not a link to this repo (replaced by a tool?): diff it, then rerun install.sh"
   else warn "$live is missing: run install.sh"; fi
 done
+[[ "$(readlink "$HOME/.codex/AGENTS.md" 2>/dev/null)" == "$REPO/agents/AGENTS.md" ]] \
+  || warn "$HOME/.codex/AGENTS.md is not linked to this repo: run install.sh"
 for d in "$REPO"/claude/skills/*/; do
   s=$(basename "$d")
   [[ "$(readlink "$HOME/.claude/skills/$s" 2>/dev/null)" == "$REPO/claude/skills/$s" ]] || warn "$HOME/.claude/skills/$s is not linked to this repo: run install.sh"

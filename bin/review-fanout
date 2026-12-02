@@ -21,8 +21,8 @@
 # Each reviewer runs as an interactive agent in its own pane, so it shows in the tuios agents tab or
 # the herdr sidebar and you can answer it there. A finding counts as proven only with a command the reviewer ran and its
 # output; the rest are reported apart as unproven. Reviewers keep repros in the output directory and
-# must not leave changes in the code: claude may run any Bash command (the block-dangerous hook still
-# applies); codex runs in the output directory with a workspace-write sandbox.
+# must not leave changes in the code: claude runs Bash inside the Claude Code sandbox (block-dangerous
+# still applies); codex runs in the output directory with a workspace-write sandbox.
 # The panes stay open afterwards for follow-up questions.
 set -euo pipefail
 
@@ -169,7 +169,11 @@ for spec in "${SPECS[@]}"; do
     claude)
       args=()
       [[ -n "$model" ]] && args+=(--model "$(claude_model "$model")")
-      args+=(--add-dir "$OUT" --allowedTools "Write(/$OUT/**)" Read Grep Glob Bash)
+      # Reviewers run code they didn't write: sandbox their Bash (writes only in the code and $OUT, network
+      # only to domains you approve in the pane) instead of relying on block-dangerous alone.
+      printf '%s\n' '{"sandbox": {"enabled": true, "autoAllowBashIfSandboxed": true, "allowUnsandboxedCommands": false}}' \
+        >"$OUT/claude-sandbox.json"
+      args+=(--settings "$OUT/claude-sandbox.json" --add-dir "$OUT" --allowedTools "Write(/$OUT/**)" Read Grep Glob Bash)
       cwd="$CODE";;
     codex)
       command -v codex >/dev/null || die "codex not found on PATH"
