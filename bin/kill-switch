@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# kill-switch: stop every agent this repo runs, at once.
+#
+# Usage:
+#   kill-switch on [REASON]   every Claude Code tool call is blocked (interactive and claude -p), and
+#                             issue-triage, review-fanout and skill-eval refuse to start new work
+#   kill-switch off
+#   kill-switch status        exit 0 = off, 1 = on
+#
+# The flag is a file (see lib/kill-switch.sh); anything that can't read it treats the switch as on.
+# Agents already running finish their current tool call, then every next call is blocked.
+set -euo pipefail
+
+usage() { sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p;}' "$0"; exit "${1:-0}"; }
+# shellcheck source=../lib/kill-switch.sh
+. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/kill-switch.sh"
+f=$(kill_switch_file)
+
+case "${1:-}" in
+  on)
+    shift; mkdir -p "${f%/*}"
+    printf '%s\n' "${*:-no reason given} (on since $(date '+%Y-%m-%d %H:%M'))" >"$f"
+    echo "kill switch ON: $(cat "$f")";;
+  off)
+    rm -f "$f"
+    if kill_switch_ok; then echo "kill switch off"; else exit 1; fi;;
+  status)
+    if kill_switch_ok; then echo "kill switch off"; else exit 1; fi;;
+  -h|--help|"") usage 0;;
+  *) echo "unknown command: $1" >&2; usage 1;;
+esac

@@ -45,6 +45,25 @@ printf 'code\tuseEffect\\(\tuseEffect is banned in this org\n' >"$WORK_CONTEXT/r
 [[ $got == 2 ]] && ok || bad "overlay rule did not block (exit $got)"
 rm -rf "$WORK_CONTEXT"
 
+# --- kill-switch: the flag lives under XDG_STATE_HOME, so point it at the temp dir
+echo "hooks: kill-switch"
+ks() { XDG_STATE_HOME="$WORK/state" "$HOOKS/kill-switch.sh" >/dev/null 2>&1 <<<"$(tool_json "$@")"; }
+KS="$HOOKS/../../bin/kill-switch"
+ks Read /etc/hosts; [[ $? == 0 ]] && ok || bad "kill-switch: blocked with the switch off"
+XDG_STATE_HOME="$WORK/state" "$KS" on "testing" >/dev/null
+ks Read /etc/hosts; [[ $? == 2 ]] && ok || bad "kill-switch: Read not blocked with the switch on"
+ks Bash 'ls'; [[ $? == 2 ]] && ok || bad "kill-switch: Bash not blocked with the switch on"
+why=$(XDG_STATE_HOME="$WORK/state" "$HOOKS/kill-switch.sh" 2>&1 <<<"$(tool_json Bash ls)")
+[[ "$why" == *testing* ]] && ok || bad "kill-switch: reason not shown to the agent (got: $why)"
+XDG_STATE_HOME="$WORK/state" "$KS" status >/dev/null 2>&1; [[ $? == 1 ]] && ok || bad "kill-switch status: want exit 1 when on"
+XDG_STATE_HOME="$WORK/state" "$KS" off >/dev/null
+ks Bash 'ls'; [[ $? == 0 ]] && ok || bad "kill-switch: still blocking after off"
+mkdir -p "$WORK/state/dotfiles-ai" && chmod 000 "$WORK/state/dotfiles-ai"
+if [[ $(id -u) != 0 ]]; then ks Bash 'ls'; [[ $? == 2 ]] && ok || bad "kill-switch: unreadable state dir should fail closed"; fi
+chmod 755 "$WORK/state/dotfiles-ai"
+mkdir -p "$WORK/hooks-copy" && cp "$HOOKS/kill-switch.sh" "$WORK/hooks-copy/"
+(tool_json Bash ls | "$WORK/hooks-copy/kill-switch.sh" >/dev/null 2>&1); [[ $? == 2 ]] && ok || bad "kill-switch: missing lib should fail closed"
+
 # --- require-checks: build transcripts as Claude Code writes them (JSONL, one tool_use per line here)
 echo "hooks: require-checks"
 tx() {   # tx <file> <name> <input-json>...  (pairs)

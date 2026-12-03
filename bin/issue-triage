@@ -17,6 +17,7 @@
 #   --comment  Also post the report as an issue comment (outward-facing; off by default).
 #   --dry-run  List the issues it would triage, then stop.
 #
+# Stops at the next issue while the kill switch is on (kill-switch on), and never comments then.
 # Turn this on only after the verify skill and skill-eval show you can trust the output (start local,
 # watch a few runs, then schedule). State: ~/.local/state/issue-triage/. Clones: ~/.cache/issue-triage/.
 set -euo pipefail
@@ -30,6 +31,8 @@ CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/issue-triage"
 ITEMS="$STATE/items.jsonl"
 PLIST="$HOME/Library/LaunchAgents/com.dotfiles-ai.issue-triage.plist"
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+# shellcheck source=../lib/kill-switch.sh
+. "$(dirname "$SELF")/../lib/kill-switch.sh"
 
 cmd="${1:-}"; shift || true
 case "$cmd" in
@@ -79,6 +82,7 @@ done
 [[ "$LIMIT" =~ ^[0-9]+$ ]] || die "--limit takes a number"
 for b in gh jq git claude perl; do command -v "$b" >/dev/null || die "$b not found on PATH"; done
 gh auth status >/dev/null 2>&1 || die "gh is not logged in (gh auth login)"
+kill_switch_ok || exit 1
 mkdir -p "$STATE/reports" "$CACHE"; touch "$ITEMS"
 
 prompt_for() {   # prompt_for <repo> <number> <report path>
@@ -112,6 +116,7 @@ for repo in "${REPOS[@]}"; do
   fi
 
   for i in "${new[@]}"; do
+    kill_switch_ok || exit 1   # checked at each pickup: turning it on stops the rest of this run
     n=$(jq -r .number <<<"$i"); title=$(jq -r .title <<<"$i"); url=$(jq -r .url <<<"$i")
     report="$STATE/reports/$key-$n.md"; rm -f "$report"
     log "$repo#$n: $title"
@@ -127,6 +132,6 @@ for repo in "${REPOS[@]}"; do
     jq -c --arg id "$repo#$n" --arg t "$repo#$n $title" --arg d "$summary" --arg u "$url" --arg r "$report" \
       '{source:"triage", kind:"triage", id:$id, title:$t, detail:$d, url:$u, action:("read " + $r + " · issue-triage ack " + $id), hint:"today"}' \
       -n >>"$ITEMS"
-    if ((COMMENT)); then gh issue comment "$n" --repo "$repo" --body-file "$report" >/dev/null && log "$repo#$n: commented"; fi
+    if ((COMMENT)) && kill_switch_ok; then gh issue comment "$n" --repo "$repo" --body-file "$report" >/dev/null && log "$repo#$n: commented"; fi
   done
 done

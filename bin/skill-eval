@@ -46,6 +46,8 @@ while (($#)); do
 done
 [[ "$RUNS" =~ ^[0-9]+$ && "$MIN" =~ ^[0-9]+$ && "$TIMEOUT" =~ ^[0-9]+$ ]] || die "--runs, --min-score and --timeout take numbers"
 for b in claude jq git perl; do command -v "$b" >/dev/null || die "$b not found on PATH"; done
+# shellcheck source=../lib/kill-switch.sh
+. "$REPO/lib/kill-switch.sh"
 if [[ -z "$JUDGE" ]]; then if command -v codex >/dev/null; then JUDGE=codex; else JUDGE=claude:opus; fi; fi
 DIGEST="$REPO/claude/skills/learn/scripts/digest.sh"
 
@@ -59,6 +61,7 @@ for d in "$REPO"/claude/skills/*/evals/*/; do
 done
 ((${#CASES[@]})) || die "no eval cases found${SKILL:+ for skill $SKILL}"
 if ((LIST)); then for d in "${CASES[@]}"; do echo "${d#"$REPO"/}"; done; exit 0; fi
+kill_switch_ok || exit 1
 
 OUT="${OUT:-${TMPDIR:-/tmp}/skill-runs/$(date +%Y%m%d-%H%M%S)}"; mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd -P)"
 TUIOS_UNSET=(); while IFS= read -r v; do TUIOS_UNSET+=(-u "$v"); done < <(env | sed -n 's/^\(TUIOS_[A-Za-z0-9_]*\)=.*/\1/p')
