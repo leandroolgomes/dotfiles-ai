@@ -45,6 +45,7 @@ Terminal part inspired by the video "I Tried Everything. This is the Best Termin
 | `hooks/tests/` | Table-driven tests for every hook (`run.sh`, `*.cases`) |
 | `agents/code-reviewer.md` | Read-only reviewer for recent diffs |
 | `agents/test-runner.md` | Runs tests and returns only failures |
+| `agents/verifier.md` | Runs the project's `verify` skill (start, drive, stop) and returns only verdicts and evidence; counts as a check for `require-checks` |
 | `agents/transcript-digest.md` | Reads session transcripts through `digest.sh` and returns only the moments that matter (Haiku); `/learn` and `/dream` use it |
 | `skills/commit/` | `/commit`: one commit per concern |
 | `skills/verify-setup/` | `/verify-setup`: creates a project's `verify` skill (start, doctor, drive, stop by PID, evidence that survives cleanup) and `FEATURE_MAP.md` so agents run the real app and prove changes; `refresh` keeps it current |

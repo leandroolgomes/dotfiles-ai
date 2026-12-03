@@ -3,7 +3,7 @@
 # test/lint/build/verify ran after the last edit, block the stop once and ask for the checks.
 # Nudges once per unverified edit (state in $TMPDIR), and never twice in a row (stop_hook_active),
 # so it can't loop. Counts as a check: a Bash command matching CHECK_RX (or a line of
-# ~/work-context/rules.d/check-commands.txt), the `verify` skill, or the test-runner agent.
+# ~/work-context/rules.d/check-commands.txt), the `verify` skill, or the test-runner or verifier agent.
 # Disable for a session with CLAUDE_REQUIRE_CHECKS=0.
 set -uo pipefail
 
@@ -37,7 +37,7 @@ IFS=$'\t' read -r last_edit last_file last_check < <(CHECK_RX="$CHECK_RX" TMPD="
   $1 ~ /^(Edit|Write|MultiEdit|NotebookEdit)$/ && is_code($2) { last_edit = NR; last_file = $2 }
   $1 == "Bash" && $2 ~ rx { last_check = NR }
   $1 == "Skill" && $2 ~ /(^|:)verify$/ { last_check = NR }
-  ($1 == "Agent" || $1 == "Task") && $2 == "test-runner" { last_check = NR }
+  ($1 == "Agent" || $1 == "Task") && ($2 == "test-runner" || $2 == "verifier") { last_check = NR }
   END { printf "%d\t%s\t%d\n", last_edit, (last_file == "" ? "-" : last_file), last_check }
 ' <<<"$calls")
 
