@@ -2,27 +2,73 @@
 # dotfiles-check: the hard checks for this repo, run locally (no CI needed).
 # Runs from the repo's pre-commit hook (.githooks/pre-commit) and from install.sh before linking.
 #
-# Usage: dotfiles-check [--quick]
+# Usage: dotfiles-check [--quick | --drift]
 #   --quick   skip the slower checks (gitleaks)
+#   --drift   only compare $HOME with what install.sh links, and fail if anything drifted
 #
 # Checks: shellcheck on every bash script, claude/settings.json is valid, every hook it calls exists in
-# the repo and every npx package it runs has an exact version, SKILL.md/agent frontmatter, every claude/**/tests/run.sh and bin/tests/*/run.sh, gitleaks.
+# the repo and every npx package it runs has an exact version, the live links in $HOME (drift: warnings
+# here, failures with --drift), SKILL.md/agent frontmatter, every claude/**/tests/run.sh and
+# bin/tests/*/run.sh, gitleaks.
 # A missing tool is a warning, not a failure, so a fresh machine can still install.
 set -uo pipefail
 
 REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
-QUICK=0; [[ "${1:-}" == --quick ]] && QUICK=1
+QUICK=0 DRIFT=0
+case "${1:-}" in --quick) QUICK=1;; --drift) DRIFT=1;; esac
 fail=0 warn=0
 step() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 bad()  { printf '  \033[31m✗\033[0m %s\n' "$*"; fail=$((fail + 1)); }
 warn() { printf '  \033[33m!\033[0m %s\n' "$*"; warn=$((warn + 1)); }
+info() { printf '  \033[2m·\033[0m %s\n' "$*"; }
+
+# drift: is $HOME still what install.sh made it? Tools (Claude Code, tuios) sometimes replace a symlink with a
+# regular file; then the repo's hooks silently stop applying. Problems are warnings unless --drift.
+drift() {
+  local report=warn; ((DRIFT)) && report=bad
+  step "drift: live links in \$HOME"
+  # shellcheck source=../lib/links.sh
+  . "$REPO/lib/links.sh"
+  local links src dst state d name
+  links=$(dotfiles_links "$REPO")
+  while IFS=$'\t' read -r src dst; do
+    [[ "$(readlink "$dst" 2>/dev/null)" == "$REPO/$src" ]] && continue
+    if [[ -L "$dst" ]]; then $report "$dst links to $(readlink "$dst"), not this repo: rerun install.sh"
+    elif [[ -e "$dst" ]]; then $report "$dst is a regular file, not a link (replaced by a tool?): diff it with $REPO/$src, then rerun install.sh"
+    else $report "$dst is missing: run install.sh"; fi
+  done <<<"$links"
+  grep -qF "# dotfiles: $REPO/zsh/zshrc" "$HOME/.zshrc" 2>/dev/null || $report "$HOME/.zshrc does not source $REPO/zsh/zshrc: run install.sh"
+  # Links install.sh made earlier whose source has since left the repo: dangling. install.sh removes them.
+  state=$(dotfiles_state_file)
+  if [[ -f "$state" ]]; then
+    while IFS=$'\t' read -r dst src; do
+      [[ -L "$dst" && "$(readlink "$dst")" == "$src" && ! -e "$src" ]] && $report "$dst is a stale link to $src (gone from the repo): run install.sh to remove it"
+    done <"$state"
+  fi
+  # Not a problem, but worth knowing what else is loaded: agents and skills that didn't come from this repo.
+  ((DRIFT)) || return 0
+  for d in "$HOME/.claude/agents" "$HOME/.claude/skills"; do
+    [[ -d "$d" ]] || continue
+    for name in "$d"/*; do
+      [[ -e "$name" || -L "$name" ]] || continue
+      [[ "$(readlink "$name" 2>/dev/null)" == "$REPO"/* ]] || info "not from this repo: $name"
+    done
+  done
+}
+
+if ((DRIFT)); then
+  drift
+  echo
+  if ((fail)); then printf "\033[31mdotfiles-check --drift: %d problem(s)\033[0m\n" "$fail"; exit 1; fi
+  printf '\033[32mdotfiles-check --drift: ok\033[0m\n'; exit 0
+fi
 
 step "shellcheck"
 if command -v shellcheck >/dev/null; then
   scripts=()
   while IFS= read -r f; do
     head -n1 "$f" | grep -Eq '^#!.*(bash|/sh)( |$)' && scripts+=("$f")
-  done < <(cd "$REPO" && find bin claude inbox macos install.sh .githooks -type f ! -path '*/node_modules/*' 2>/dev/null)
+  done < <(cd "$REPO" && find bin claude inbox lib macos install.sh .githooks -type f ! -path '*/node_modules/*' 2>/dev/null)
   (cd "$REPO" && shellcheck -S warning "${scripts[@]}") || bad "shellcheck found problems (above)"
 else
   warn "shellcheck not installed (brew install shellcheck)"
@@ -48,20 +94,7 @@ else
   bad "claude/settings.json is not valid JSON"
 fi
 
-step "live ~/.claude links"
-# Tools (Claude Code, tuios) sometimes replace a symlink with a regular file; then the repo's hooks silently stop applying.
-for rel in settings.json CLAUDE.md hooks; do
-  live="$HOME/.claude/$rel"
-  [[ "$(readlink "$live" 2>/dev/null)" == "$REPO/claude/$rel" ]] && continue
-  if [[ -e "$live" ]]; then warn "$live is not a link to this repo (replaced by a tool?): diff it, then rerun install.sh"
-  else warn "$live is missing: run install.sh"; fi
-done
-[[ "$(readlink "$HOME/.codex/AGENTS.md" 2>/dev/null)" == "$REPO/agents/AGENTS.md" ]] \
-  || warn "$HOME/.codex/AGENTS.md is not linked to this repo: run install.sh"
-for d in "$REPO"/claude/skills/*/; do
-  s=$(basename "$d")
-  [[ "$(readlink "$HOME/.claude/skills/$s" 2>/dev/null)" == "$REPO/claude/skills/$s" ]] || warn "$HOME/.claude/skills/$s is not linked to this repo: run install.sh"
-done
+drift
 
 step "skill and agent frontmatter"
 field() { awk -v k="$2" 'NR==1 && $0!="---" {exit} NR>1 && $0=="---" {exit} NR>1 && index($0, k": ")==1 {print substr($0, length(k)+3); exit}' "$1"; }

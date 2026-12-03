@@ -27,7 +27,7 @@ Terminal part inspired by the video "I Tried Everything. This is the Best Termin
 | | `skill-eval`: unit tests for skills, judged by a different model | `bin/skill-eval`, `claude/skills/*/evals/` |
 | | `issue-triage`: unattended agent that triages new GitHub issues into the inbox (opt-in) | `bin/issue-triage` |
 | | `agent-metrics`: weekly interrupts, rejections, hook blocks and tokens from your transcripts | `bin/agent-metrics` |
-| Repo checks | `dotfiles-check`: shellcheck, settings (hooks exist, npx packages pinned), frontmatter, hook tests, gitleaks; runs on pre-commit and install | `bin/dotfiles-check`, `.githooks/` |
+| Repo checks | `dotfiles-check`: shellcheck, settings (hooks exist, npx packages pinned), frontmatter, hook tests, gitleaks, drift of the live links; runs on pre-commit and install. `--drift`: only the links, failing on drift | `bin/dotfiles-check`, `.githooks/` |
 | macOS | Opt-in preferences (not run by the installer) | `macos/defaults.sh` |
 | Packages | Homebrew formulae, casks and taps | `Brewfile` |
 
@@ -271,7 +271,9 @@ cd ~/dev/dotfiles-ai
 1. Runs `brew bundle` on the `Brewfile` (unless `--no-packages`).
 2. Runs `bin/dotfiles-check --quick` and stops if it fails, then points this repo's git hooks at `.githooks/`
    (pre-commit runs `dotfiles-check` and `gitleaks` on staged changes).
-3. Symlinks each config into `$HOME`. Existing files are moved to `~/.dotfiles-backup/<timestamp>/` first.
+3. Symlinks each config into `$HOME` (the list is in `lib/links.sh`). Existing files are moved to
+   `~/.dotfiles-backup/<timestamp>/` first. Records the links in `~/.local/state/dotfiles-ai/links.tsv` and removes
+   links it made earlier whose source has since left the repo.
 4. Adds one line to `~/.zshrc` that sources `zsh/zshrc` (your `~/.zshrc` stays yours).
 5. Seeds the tuios and herdr configs once (both rewrite their own file).
 6. Installs VS Code extensions (if `code` is on PATH) and tmux plugins (TPM).
@@ -279,8 +281,8 @@ cd ~/dev/dotfiles-ai
 Optional, after reviewing it: `./macos/defaults.sh` for keyboard, Finder, Dock and screenshot preferences.
 
 Because configs are symlinks, edit files here and changes apply immediately. Some tools
-(Claude Code, tuios, VS Code) may rewrite their settings file in place or replace it; if a symlink
-breaks, `git status` here will show it.
+(Claude Code, tuios, VS Code) may rewrite their settings file in place or replace it. `dotfiles-check --drift` lists every link that is
+missing, replaced by a regular file or stale, plus the agents and skills in `~/.claude` that didn't come from here.
 
 ## Secrets
 
