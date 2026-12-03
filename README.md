@@ -43,8 +43,8 @@ Terminal part inspired by the video "I Tried Everything. This is the Best Termin
 | `hooks/require-checks.sh` | Stop hook: if code changed and no test/lint/build/verify ran after the last edit, blocks once and asks for the checks |
 | `hooks/format-on-edit.sh` | After each edit, runs the repo's own formatter and linter (gofmt/goimports, prettier, eslint, ruff, shellcheck...) and returns errors |
 | `hooks/tests/` | Table-driven tests for every hook (`run.sh`, `*.cases`) |
-| `agents/code-reviewer.md` | Read-only reviewer for recent diffs |
-| `agents/test-runner.md` | Runs tests and returns only failures |
+| `agents/code-reviewer.md` | Reviewer for recent diffs; each finding needs a run that proves it, the rest go under "Unproven" |
+| `agents/test-runner.md` | Runs tests and returns only failures (Haiku) |
 | `agents/verifier.md` | Runs the project's `verify` skill (start, drive, stop) and returns only verdicts and evidence; counts as a check for `require-checks` |
 | `agents/transcript-digest.md` | Reads session transcripts through `digest.sh` and returns only the moments that matter (Haiku); `/learn` and `/dream` use it |
 | `skills/commit/` | `/commit`: one commit per concern |
