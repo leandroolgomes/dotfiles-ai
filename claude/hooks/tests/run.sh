@@ -77,6 +77,10 @@ tx "$WORK/t.jsonl" Edit '{"file_path":"/repo/a.ts"}' Skill '{"skill":"verify"}'
 rc_case pass "verify skill" s7
 tx "$WORK/t.jsonl" Edit '{"file_path":"/repo/a.ts"}' Agent '{"subagent_type":"test-runner","prompt":"x"}'
 rc_case pass "test-runner agent" s8
+tx "$WORK/t.jsonl" Edit '{"file_path":"/repo/a.ts"}' Agent '{"subagent_type":"verifier","prompt":"x"}'
+rc_case pass "verifier agent" s15
+tx "$WORK/t.jsonl" Edit '{"file_path":"/repo/a.ts"}' Agent '{"subagent_type":"code-reviewer","prompt":"x"}'
+rc_case block "code-reviewer agent is not a check" s16
 tx "$WORK/t.jsonl" Edit '{"file_path":"/repo/a.go"}' Bash '{"command":"echo go test"}'
 rc_case block "echo is not a check" s9
 tx "$WORK/t.jsonl" Edit "{\"file_path\":\"$TMPDIR/scratch.py\"}"

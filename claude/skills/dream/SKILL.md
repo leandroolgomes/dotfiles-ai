@@ -32,8 +32,13 @@ write nothing.
 
 `scripts/collect.sh --days DAYS [--root DIR]` lists `project<TAB>path`, newest first, at most 10 per project
 and 40 in total (`--per-project N`, `--max N`). If it reports on stderr that it dropped transcripts, tell the
-user. Nothing listed: say so and stop. Read each one through `~/.claude/skills/learn/scripts/digest.sh <path>`, never the raw JSONL; open the
-raw transcript only around a moment you will quote.
+user. Nothing listed: say so and stop.
+
+Read them through `transcript-digest` agents, never the raw JSONL: split the paths into batches of up to 10 and
+start one agent per batch in parallel, each with its paths and the list of things to look for in step 2. If that
+agent isn't available, run `~/.claude/skills/learn/scripts/digest.sh <path>` on each yourself. The agents
+return exact digest lines: before quoting one as evidence, `grep -F` a few distinctive words of it (the digest
+collapses whitespace and cuts long lines with `…`) in that raw transcript, and drop it if they aren't there. Open the raw transcript only around a moment you will quote.
 
 ## 2. Find patterns
 

@@ -49,5 +49,6 @@ Biased toward caution; for trivial tasks use judgment.
 - For multi-step work, state a short plan with a check per step, then loop until the checks pass.
 - Run the relevant tests/linters after changes and report real output; say so if something was not run.
   *(hook: require-checks blocks stopping once if code changed and no check ran after it)*
-- Prove behavior, not just compilation: if the project has a `verify` skill, use it; if it has none and you
-  keep guessing, suggest `/verify-setup`.
+- Prove behavior, not just compilation: if the project has a `verify` skill, use it (in Claude Code, through
+  the `verifier` agent, which keeps the app's output out of your context); if it has none and you keep
+  guessing, suggest `/verify-setup`.

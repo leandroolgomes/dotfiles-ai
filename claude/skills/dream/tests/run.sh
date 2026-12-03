@@ -6,6 +6,8 @@ set -uo pipefail
 SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")/../scripts" && pwd)"
 WORK=$(cd "$(mktemp -d)" && pwd -P); trap 'rm -rf "$WORK"' EXIT
 pass=0 fail=0
+# ago N: the timestamp N days ago, for touch -t (BSD date, else GNU date).
+ago() { date -v-"$1"d '+%Y%m%d%H%M' 2>/dev/null || date -d "$1 days ago" '+%Y%m%d%H%M'; }
 
 ok()  { pass=$((pass + 1)); }
 bad() { fail=$((fail + 1)); printf '  FAIL %s\n' "$*"; }
@@ -17,7 +19,7 @@ for f in -Users-x-dev-a/s1.jsonl -Users-x-dev-b/s2.jsonl -Users-x-dev-a/s1/subag
          -private-tmp-x/s3.jsonl -private-var-y/s4.jsonl -Users-x-dev-a/old.jsonl; do
   echo '{}' >"$root/$f"
 done
-touch -t "$(date -v-30d '+%Y%m%d%H%M')" "$root/-Users-x-dev-a/old.jsonl"
+touch -t "$(ago 30)" "$root/-Users-x-dev-a/old.jsonl"
 
 out=$("$SCRIPTS/collect.sh" --root "$root"); rc=$?
 [[ $rc == 0 ]] && ok || bad "default run exits $rc"
@@ -47,7 +49,7 @@ out=$("$SCRIPTS/collect.sh" --root "$WORK/many" 2>/dev/null); rc=$?
 
 # One busy project must not push out the others; truncation is reported on stderr.
 busy="$WORK/busy"; mkdir -p "$busy/-Users-x-dev-quiet" "$busy/-Users-x-dev-busy"
-: >"$busy/-Users-x-dev-quiet/q.jsonl"; touch -t "$(date -v-1d '+%Y%m%d%H%M')" "$busy/-Users-x-dev-quiet/q.jsonl"
+: >"$busy/-Users-x-dev-quiet/q.jsonl"; touch -t "$(ago 1)" "$busy/-Users-x-dev-quiet/q.jsonl"
 for i in 1 2 3 4 5; do : >"$busy/-Users-x-dev-busy/b$i.jsonl"; done
 out=$("$SCRIPTS/collect.sh" --root "$busy" --max 3 --per-project 2 2>"$WORK/err")
 grep -q 'q.jsonl' <<<"$out" && ok || bad "--per-project 2 should keep the quiet project: $out"

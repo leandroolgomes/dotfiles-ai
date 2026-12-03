@@ -46,29 +46,24 @@ fi
 # This repo's own pre-commit hook (runs dotfiles-check). Hooks aren't versioned by git, so point at .githooks/.
 run git -C "$DOTFILES" config core.hooksPath .githooks
 
-link ghostty/config            "$HOME/.config/ghostty/config"
-link tmux/tmux.conf            "$HOME/.config/tmux/tmux.conf"
-link starship/starship.toml    "$HOME/.config/starship.toml"
-link mise-global/config.toml           "$HOME/.config/mise/config.toml"
-link nvim                      "$HOME/.config/nvim"
-link atuin/config.toml         "$HOME/.atuin/config.toml"
-link git/gitconfig             "$HOME/.gitconfig"
-link git/ignore                "$HOME/.config/git/ignore"
-link claude/settings.json      "$HOME/.claude/settings.json"
-link claude/CLAUDE.md          "$HOME/.claude/CLAUDE.md"
-link agents/AGENTS.md          "$HOME/.codex/AGENTS.md"
-link claude/hooks              "$HOME/.claude/hooks"
-# Per-entry links: ~/.claude/{agents,skills} also hold agents/skills installed by other tools.
-for f in "$DOTFILES"/claude/agents/*.md; do link "claude/agents/${f##*/}" "$HOME/.claude/agents/${f##*/}"; done
-for d in "$DOTFILES"/claude/skills/*/; do d="${d%/}"; link "claude/skills/${d##*/}" "$HOME/.claude/skills/${d##*/}"; done
-link vscode/settings.json      "$HOME/Library/Application Support/Code/User/settings.json"
-link ssh/config                "$HOME/.ssh/config"
-link bin/review-fanout         "$HOME/.local/bin/review-fanout"
-link bin/agent-inbox           "$HOME/.local/bin/agent-inbox"
-link bin/dotfiles-check        "$HOME/.local/bin/dotfiles-check"
-link bin/skill-eval            "$HOME/.local/bin/skill-eval"
-link bin/issue-triage          "$HOME/.local/bin/issue-triage"
-link bin/agent-metrics         "$HOME/.local/bin/agent-metrics"
+# The link list lives in lib/links.sh, shared with `dotfiles-check --drift`.
+# shellcheck source=lib/links.sh
+. "$DOTFILES/lib/links.sh"
+LINKS=$(dotfiles_links "$DOTFILES")
+while IFS=$'\t' read -r src dst; do link "$src" "$dst"; done <<<"$LINKS"
+
+# Record every link made, so a link whose source was later removed from the repo can be found and removed.
+# Only a link that still points into this repo at a source that no longer exists is removed.
+STATE=$(dotfiles_state_file)
+current=$(while IFS=$'\t' read -r src dst; do printf '%s\t%s\n' "$dst" "$DOTFILES/$src"; done <<<"$LINKS")
+if [[ -f "$STATE" ]]; then
+  while IFS=$'\t' read -r dst src; do
+    grep -qxF "$dst"$'\t'"$src" <<<"$current" && continue
+    [[ -L "$dst" && "$(readlink "$dst")" == "$src" && ! -e "$src" ]] || continue
+    run rm "$dst"; log "Removed stale link $dst (its source left the repo)"
+  done <"$STATE"
+fi
+if ((!DRY)); then mkdir -p "$(dirname "$STATE")"; printf '%s\n' "$current" >"$STATE"; fi
 
 # tuios rewrites its own config (set-config, hooks), so seed it once instead of symlinking.
 TUIOS_CFG="$HOME/Library/Application Support/tuios/config.toml"
