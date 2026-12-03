@@ -50,6 +50,9 @@ while (($#)); do
 done
 
 [[ -n "$REVIEWERS" ]] || { echo "--reviewers is required" >&2; usage 1; }
+# shellcheck source=../lib/kill-switch.sh
+. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/kill-switch.sh"
+kill_switch_ok || exit 1
 [[ "$TIMEOUT_MIN" =~ ^[0-9]+$ ]] || die "--timeout must be a number of minutes"
 [[ "$MUX" == tuios || "$MUX" == herdr ]] || die "--mux must be tuios or herdr"
 for bin in "$MUX" jq claude; do command -v "$bin" >/dev/null || die "$bin not found on PATH"; done

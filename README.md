@@ -27,6 +27,7 @@ Terminal part inspired by the video "I Tried Everything. This is the Best Termin
 | | `skill-eval`: unit tests for skills, judged by a different model | `bin/skill-eval`, `claude/skills/*/evals/` |
 | | `issue-triage`: unattended agent that triages new GitHub issues into the inbox (opt-in) | `bin/issue-triage` |
 | | `agent-metrics`: weekly interrupts, rejections, hook blocks and tokens from your transcripts | `bin/agent-metrics` |
+| | `kill-switch`: stop every agent at once (all tool calls blocked, unattended jobs refuse new work); fails closed | `bin/kill-switch`, `lib/kill-switch.sh` |
 | Repo checks | `dotfiles-check`: shellcheck, settings (hooks exist, npx packages pinned), frontmatter, hook tests, gitleaks, drift of the live links; runs on pre-commit and install. `--drift`: only the links, failing on drift | `bin/dotfiles-check`, `.githooks/` |
 | macOS | Opt-in preferences (not run by the installer) | `macos/defaults.sh` |
 | Packages | Homebrew formulae, casks and taps | `Brewfile` |
@@ -36,7 +37,8 @@ Terminal part inspired by the video "I Tried Everything. This is the Best Termin
 | File | Purpose |
 |---|---|
 | `CLAUDE.md` | Symlink to `agents/AGENTS.md`, the global instructions shared with Codex (English, concise; safety rules, environment, stack, working principles). Each rule is tagged with the Claude Code hook that enforces it, if any. `install.sh` links it to `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` |
-| `settings.json` | Model, statusline (pinned npm version), enabled plugins, hooks (notifications, tuios, herdr, safety), `permissions.deny` so the Read tool never opens credentials (`~/.ssh` keys, `~/.aws`, `gh`, `.env`) |
+| `settings.json` | Model, statusline (pinned npm version), enabled plugins, hooks (notifications, tuios, herdr, safety), `permissions.deny` so the Read tool never opens credentials (`~/.ssh` keys, `~/.aws`, `gh`, `.env`), `permissions.ask` so outward-facing commands (push, PRs, comments, releases, publish, branch deletes) always prompt |
+| `hooks/kill-switch.sh` | First PreToolUse hook: while `kill-switch on`, blocks every tool call; blocks too if it can't read the switch |
 | `hooks/block-dangerous.sh` | Blocks destructive Bash commands (`rm -rf ~`, force-push, `DROP TABLE`, `curl \| sh`, ...) |
 | `hooks/gitleaks-commit.sh` | Runs `gitleaks` on staged changes before `git commit` |
 | `hooks/ban-patterns.sh` + `.rules` | Blocks edits that add lint suppressions, skipped/focused tests or comments that narrate history, and `git add -A`/`--no-verify`. Only new matches block |
@@ -207,6 +209,7 @@ Rules only hold if something checks them. From strongest to weakest:
 |---|---|---|
 | Types, compiler, lint, tests, CI | each project (the company owns its CI) | build is red |
 | Claude hooks | `claude/hooks/` here + `~/work-context/rules.d/` | the tool call or the stop is blocked |
+| Claude permissions | `permissions.deny` / `permissions.ask` in `claude/settings.json` | the tool call is refused or waits for you |
 | Skills | `claude/skills/`, a project's `.claude/skills/verify` | the agent may forget |
 | AGENTS.md | `agents/AGENTS.md` (Claude Code and Codex) | the agent may forget |
 
@@ -225,6 +228,33 @@ The loop that keeps it growing: a review comment or a bad session → `/learn` (
 `skill-eval --skill X --min-score 9` scores them on eval cases, and you edit until they pass.
 
 Disable a hook for one session: `CLAUDE_REQUIRE_CHECKS=0` or `CLAUDE_FORMAT_ON_EDIT=0`.
+
+### Kill switch (`bin/kill-switch`)
+
+```sh
+kill-switch on "triage is commenting on the wrong repo"   # stop everything now
+kill-switch status                                         # exit 0 = off, 1 = on
+kill-switch off
+```
+
+While it is on, the `kill-switch` hook blocks every Claude Code tool call, interactive or `claude -p` (running agents
+stop at their next call), and `issue-triage`, `review-fanout` and `skill-eval` refuse to start; `issue-triage` checks
+again before each issue and before posting a comment. It fails closed: if the hook can't load its library or read the
+flag's folder, it blocks. The flag is `~/.local/state/dotfiles-ai/STOP` (`$XDG_STATE_HOME` if set). Codex is not
+covered: it doesn't run these hooks.
+
+### Risk tiers (`permissions` in `settings.json`)
+
+| Tier | Where | Examples |
+|---|---|---|
+| Block | `block-dangerous` hook, `permissions.deny` | force-push, `rm -rf ~`, `gh repo delete`, reading credentials |
+| Ask | `permissions.ask` | `git push`, `gh pr create/merge/comment/review`, `gh issue create/comment/close`, `gh release create/delete`, `npm`/`pnpm publish`, `git branch -D`, `git tag -d` |
+| Allow | everything else, subject to your normal permission prompts | |
+
+`ask` takes precedence over allow rules, including `--allowedTools`. In `claude -p` there is no one to answer the
+prompt, so they are refused, which keeps `issue-triage` and `skill-eval` from pushing or commenting; `issue-triage --comment`
+posts from the script itself, not from the agent. Like the hooks, this is a guardrail against accidents, not a
+security boundary.
 
 ### Is it working? (`bin/agent-metrics`)
 

@@ -33,5 +33,6 @@ dotfiles_links() {
     bin/dotfiles-check      "$HOME/.local/bin/dotfiles-check" \
     bin/skill-eval          "$HOME/.local/bin/skill-eval" \
     bin/issue-triage        "$HOME/.local/bin/issue-triage" \
-    bin/agent-metrics       "$HOME/.local/bin/agent-metrics"
+    bin/agent-metrics       "$HOME/.local/bin/agent-metrics" \
+    bin/kill-switch         "$HOME/.local/bin/kill-switch"
 }
