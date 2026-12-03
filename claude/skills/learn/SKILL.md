@@ -9,8 +9,11 @@ hard rules (a failing check) don't. Pick the strongest layer that works.
 
 ## 1. Find the failure
 
-- Get a compact timeline: `~/.claude/skills/learn/scripts/digest.sh [SESSION_ID|PATH]` (no argument: latest
-  session for this directory; `--list` to pick one). Read the full transcript only around the moment that matters.
+- Pick the transcript: the user's session id or path, else `~/.claude/skills/learn/scripts/digest.sh --list`
+  (newest first, for this directory).
+- Have the `transcript-digest` agent read it, passing the path and whatever the user said went wrong; it
+  returns the moments with their exact digest lines. If that agent isn't available, run `digest.sh <path>`
+  yourself. Read the raw transcript only around the moment you will quote (`grep -F` a few distinctive words of the digest line).
 - If the user described the problem, find where it happens. If not, look for: user corrections ("no",
   "that's wrong", "I told you"), repeated failing commands, `ERROR` lines followed by a confident claim,
   edits with no check afterwards, claims of "done" or "fixed" with no evidence.
