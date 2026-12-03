@@ -11,6 +11,8 @@ them by judgment. A soft rule that keeps getting broken should become a hard one
 ## Safety
 - Ask before anything irreversible or outward-facing: `git push`, force-push, deleting
   files/branches/repos, `gh repo create/delete`, publishing, sending messages.
+  *(settings: `permissions.ask` prompts for push, PRs, issue comments, releases, publish and branch deletes;
+  hook: block-dangerous blocks force-push and `gh repo delete`)*
 - If a tool call is blocked by the kill switch, stop and tell the user; never try to turn it off. *(hook: kill-switch)*
 - Before overwriting or deleting, look at the target first (e.g. check whether a repo/file
   already exists and what is in it).
